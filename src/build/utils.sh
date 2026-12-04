@@ -32,6 +32,35 @@ yellow_log() {
 
 #################################################
 
+# Shared patch release selection for the separate Stable/Beta build entry points.
+source ./src/etc/patch-release.sh
+patch_suffix=""
+[[ "${PATCH_CHANNEL:-stable}" == "beta" ]] && patch_suffix="-beta"
+
+dl_patch_release() {
+  local channel=${PATCH_CHANNEL:-stable} release assets name url
+  if ! release=$(patch_release "$1" "$channel"); then
+    red_log "[-] Cannot resolve $channel patch release for $1"
+    exit 1
+  fi
+  if ! assets=$(patch_assets "$channel" <<< "$release"); then
+    red_log "[-] Cannot read patch assets for $1 ($channel)"
+    exit 1
+  fi
+  if [[ $(jq 'length' <<< "$assets") == 0 ]]; then
+    red_log "[-] No patch bundle in selected $channel release for $1"
+    exit 1
+  fi
+  green_log "[+] $1 ($channel): $(jq -r '.tag_name' <<< "$release")"
+  while IFS=$'\t' read -r name url; do
+    green_log "[+] Downloading $name from $1"
+    if ! wget -q -O "$name" "$url"; then
+      red_log "[-] Download failed: $name"
+      exit 1
+    fi
+  done < <(jq -r '.[] | [.name, .browser_download_url] | @tsv' <<< "$assets")
+}
+
 # Download Github assets requirement:
 dl_gh() {
   if [ $3 == "prerelease" ]; then
@@ -204,19 +233,25 @@ req() {
     _req "$1" "$2"
 }
 
+# List the versions from the same compatibility block used by version detection.
+list_versions_morphe() {
+	local patch_list
+	patch_list=$(java -jar morphe-desktop-*.jar list-patches --with-packages --with-versions --with-options --patches *.mpp) || return 1
+	awk -v pkg="$1" '
+	  BEGIN { found = 0; printing = 0 }
+	  /^Index:/ { if (printing) exit; found = 0 }
+	  /Package name: / { if (printing && $3 != pkg) exit; if ($3 == pkg) found = 1 }
+	  /Compatible versions:/ { if (found) printing = 1; next }
+	  printing && $1 ~ /^[0-9]+\./ { print $1 }
+	' <<< "$patch_list"
+}
+
 detect_version_morphe() {
 	if [ -z "$version" ] && [ "$lock_version" != "1" ]; then
-	  local morphe_jar="morphe-desktop-" mpp_glob="*.mpp"
+	  local morphe_jar="morphe-desktop-"
 
 	  if [[ $(ls "${morphe_jar}"*.jar 2>/dev/null) =~ ${morphe_jar}([0-9]+) ]]; then
-	    local list_patches_flags="list-patches --with-packages --with-versions --with-options --patches"
-	    version=$(java -jar "${morphe_jar}"*.jar $list_patches_flags $mpp_glob | awk -v pkg="$1" '
-		  BEGIN { found = 0; printing = 0 }
-		  /^Index:/ { if (printing) exit; found = 0 }
-		  /Package name: / { if (printing && $3 != pkg) exit; if ($3 == pkg) found = 1 }
-		  /Compatible versions:/ { if (found) printing = 1; next }
-		  printing && $1 ~ /^[0-9]+\./ { print $1 }
-		' | sort -V | tail -n1)
+	    version=$(list_versions_morphe "$1" | sort -V | tail -n1)
 	  else
 	    yellow_log "[!] ${morphe_jar}*.jar not found, cannot detect version from *.mpp"
 	  fi
@@ -384,6 +419,11 @@ get_apk() {
 	green_log "[+] Detected version: ${version:-latest} [$pkg_name]"
 	green_log "[+] Downloading $apk_name (type=$pkg_type arch=${arch:-any} dpi=$dpi)"
 
+	# Some APKMirror release slugs omit the build-code suffix.
+	local lookup_version="$version"
+	if [[ $(jq -r --arg pkg "$pkg_name" '.apkmirror[$pkg].strip_version_suffix // false' "$apps_json") == "true" ]]; then
+		lookup_version="${version%%-*}"
+	fi
 	local version_href=""
 
 	if [[ ${#example_urls[@]} -gt 0 && -n "$version" ]]; then
@@ -391,7 +431,7 @@ get_apk() {
 		for example_url in "${example_urls[@]}"; do
 			version_href="${example_url#$base_url}"
 			slug_ver=$(echo "$version_href" | grep -oP '\d+(-\d+)+' | tail -1)
-			target_ver=$(echo "$version" | tr '.' '-' | grep -oP '\d+(-\d+)+')
+			target_ver=$(echo "$lookup_version" | tr '.' '-' | grep -oP '\d+(-\d+)+')
 			if [[ -n "$slug_ver" ]]; then
 				version_href="${version_href/$slug_ver/$target_ver}"
 			fi
@@ -421,7 +461,7 @@ get_apk() {
 			local slug_ver
 			slug_ver=$(echo "$version_href" | grep -oP '\d+(-\d+)+' | tail -1)
 			local target_ver
-			target_ver=$(echo "$version" | tr '.' '-' | grep -oP '\d+(-\d+)+')
+			target_ver=$(echo "$lookup_version" | tr '.' '-' | grep -oP '\d+(-\d+)+')
 			if [[ -n "$slug_ver" ]]; then
 				version_href="${version_href/$slug_ver/$target_ver}"
 			fi
@@ -434,7 +474,7 @@ get_apk() {
 
 	if [[ "$html" == *"Page Not Found"* ]] || [[ "$html" == *"404 Whoops"* ]]; then
 		yellow_log "[!] Version page not found, searching uploads pages..."
-		local target_ver_dot="$version"
+		local target_ver_dot="$lookup_version"
 		local near_version_href="" near_version_value=""
 		version_href=""
 		for page_num in $(seq 1 10); do
@@ -973,13 +1013,13 @@ reseam_patch() {
 		trust_args+=" --trust \"$trust\""
 	done
 
-	out="./release/$app-$options_key.apk"
+	out="./release/$app$patch_suffix-$options_key.apk"
 	if [ -n "$abi" ]; then
 		abi_args=" --abi \"$abi\""
-		out="./release/$app-$abi-$options_key.apk"
+		out="./release/$app-$abi$patch_suffix-$options_key.apk"
 	fi
 
-	args=$(reseam_selection_args "$options_key" "$(reseam_catalog "${bundles[@]}")") || exit 1
+	args=$(reseam_selection_args "$options_key" "$(reseam_catalog "${bundles[@]}")") || return 1
 	eval "./reseam-linux-x64 patch$bundle_args$trust_args$abi_args$args --output \"$out\" --keystore \"./src/keystore/reseam.p12\" --keystore-password \"reseam\" --leave-out-failed \"./download/$app.apk\""
 	rc=$?
 	return $rc
@@ -1043,13 +1083,13 @@ morphe_auto_exclude() {
 
 morphe_patch() {
 	local app="$1" options_key="$2" mode="$3" abi="$4"
-	local mpp_args="" mpp_file out="./release/$app-$options_key.apk"
+	local mpp_args="" mpp_file out="./release/$app$patch_suffix-$options_key.apk"
 	local split_args="" continue_flag=" --continue-on-error" auto_args=""
 	local bundles=()
 
 	if [ -n "$abi" ]; then
 		split_args=" --striplibs $abi"
-		out="./release/$app-$abi-$options_key.apk"
+		out="./release/$app-$abi$patch_suffix-$options_key.apk"
 		continue_flag=""
 	fi
 

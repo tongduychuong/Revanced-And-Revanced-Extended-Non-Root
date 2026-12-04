@@ -30,6 +30,12 @@ APP_ICON = 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'
 
 
 APP_BADGES = {
+    'adobe-acrobat': icon_badge('Adobe Acrobat', 'M6 3h8l4 4v14H6zM14 3v5h4M9 16l3-6 3 6M10 14h4', 'B30B00'),
+    'flightradar24': icon_badge('Flightradar24', 'M12 2v20M2 12l10-5 10 5M7 19l5-3 5 3', 'F6C343'),
+    'network-analyzer': icon_badge('Network Analyzer', 'M12 3v6M5 15v-3h14v3M12 12v3M9 3h6v6H9zM2 15h6v6H2zM9 15h6v6H9zM16 15h6v6h-6z'),
+    'shazam': 'Shazam-0088FF?style=for-the-badge&logo=shazam&logoColor=white',
+    'smart-life': icon_badge('Smart Life', 'M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6', 'FF5A1F'),
+    'ticktick': 'TickTick-4772FA?style=for-the-badge&logo=ticktick&logoColor=white',
     'youtube': 'YouTube-%23FF0000.svg?style=for-the-badge&logo=YouTube&logoColor=white',
     'youtube-music': 'YouTube_Music-FF0000?style=for-the-badge&logo=youtubemusic&logoColor=white',
     'facebook': 'Facebook-%231877F2.svg?style=for-the-badge&logo=Facebook&logoColor=white',
@@ -51,6 +57,7 @@ APP_BADGES = {
     'prime-video': icon_badge('Amazon Prime', 'M3 4h18v16H3zM10 8l6 4-6 4z', '0F79AF'),
     'telegram': 'Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white',
     'adguard': 'Adguard-387D44?style=for-the-badge&logo=adguard&logoColor=white',
+    'aliexpress': icon_badge('AliExpress', 'M3 4h2l3 11h11l2-8H6M9 20h.1M18 20h.1', 'FF4747'),
     'amazon-shopping': icon_badge('Amazon Shopping', 'M3 4h2l3 11h11l2-8H6M9 20h.1M18 20h.1'),
     'battery-guru': icon_badge('Battery Guru', 'M2 6h18v12H2zM22 10v4M12 8l-3 4h5l-3 4'),
     'brave-browser': 'Brave_Browser-FB542B?style=for-the-badge&logo=brave&logoColor=white',
@@ -75,6 +82,7 @@ APP_BADGES = {
     'tiktok-asia': 'TikTok_Asia-000000?style=for-the-badge&logo=tiktok&logoColor=white',
     'truecaller': icon_badge('Truecaller', 'M4 4h5l2 5-3 2q2 4 6 5l2-3 5 2v5C11 22 2 13 4 4z'),
     'waze': 'Waze-33CCFF?style=for-the-badge&logo=waze&logoColor=black',
+    'whatsapp': 'WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white',
     'windscribe': icon_badge('Windscribe', 'M3 7h12a2 2 0 1 0-2-2M3 12h17a2 2 0 1 1-2 2M3 17h11a2 2 0 1 1-2 2'),
     'wps-office': icon_badge('WPS Office', 'M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 16h8'),
     'zalo': 'Zalo-0068FF?style=for-the-badge&logo=zalo&logoColor=white',

@@ -31,4 +31,50 @@ checker(){
 		echo -e "\e[32mOld patch, not build.\e[0m"
 	fi
 }
-checker $1 $2 $3
+# The new channels compare their own APK assets in the shared output release.
+check_patch_channel() {
+    local repo=$1 channel=${2#patch-} release assets date1 pending release_id published_at
+    shift 2
+    release=$(patch_release "$repo" "$channel") || { echo "No $channel release for $repo; skipping"; return 1; }
+    assets=$(patch_assets "$channel" <<< "$release") || return 1
+    date1=$(jq -r '[.[].updated_at | select(. != null)] | max // empty' <<< "$assets") || return 1
+    if [ -z "$date1" ]; then
+        echo "No patch asset for $repo ($channel); skipping"
+        return 1
+    fi
+    published_at=$(jq -r '.published_at' <<< "$release") || return 1
+    [[ "$published_at" > "$date1" ]] && date1=$published_at
+
+    # The output release has many APKs; paginate its assets and match the exact name.
+    release_id=$(set -o pipefail; gh api --paginate "repos/$repository/releases?per_page=100" | jq -sr '
+        add | [.[] | select(.tag_name == "all" and .draft == false) | .id] | first // empty
+    ') || { echo "Cannot check output release; skipping"; return 1; }
+    if [ -n "$release_id" ]; then
+        pending=$(set -o pipefail; gh api --paginate "repos/$repository/releases/$release_id/assets?per_page=100" | jq -sr --arg date "$date1" '
+            add as $assets | $ARGS.positional[] as $apk
+            | ([$assets[] | select(.name == $apk) | .updated_at | select(. != null)] | max // "") as $updated
+            | select($updated < $date) | $apk
+        ' --args "$@") || { echo "Cannot check output assets; skipping"; return 1; }
+    else
+        pending=$(printf '%s\n' "$@")
+    fi
+    if [ -n "$pending" ]; then
+        echo "Missing or outdated $channel APKs for $repo:"
+        printf '%s\n' "$pending"
+        return 0
+    fi
+    echo "All requested $channel APKs for $repo are up to date"
+    return 1
+}
+
+case "$2" in
+    patch-stable|patch-beta)
+        source ./src/etc/patch-release.sh
+        if check_patch_channel "$@"; then
+            echo "new_patch=1" >> "$GITHUB_OUTPUT"
+        else
+            echo "new_patch=0" >> "$GITHUB_OUTPUT"
+        fi
+        ;;
+    *) checker "$@" ;;
+esac

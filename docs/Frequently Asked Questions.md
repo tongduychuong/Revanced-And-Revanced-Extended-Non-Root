@@ -25,6 +25,20 @@ Follow these steps to run the workflow for Manual Patch apps!
 
 For YouTube and YouTube Music using lavinhoque33's ReVanced Extended patches, select `RVX-lavinhoque33` in the `1. Manual Patch` workflow.
 
+For AliExpress and Network Analyzer using hxreborn's Morphe patches, select `hxreborn` in the `1. Manual Patch` workflow.
+
+For Truecaller, Shazam and FX File Explorer using Heval Morphe Patches, select `heval99` in the `1. Manual Patch` workflow.
+
+For WhatsApp using MightyMich patches, select `MightyMich` in the `1. Manual Patch` workflow.
+
+For TickTick, Adobe Acrobat, Flightradar24 and Smart Life, select `BadFella`, `rushiranpise`, `jagjordi` or `amfakh`, respectively. Each also has a separate `Beta` option.
+
+For the providers with a separate `Beta` option, choose it to build with the newest published patch release (stable or pre-release). The original option builds only with stable patches. Beta APK filenames and download links are separate, but the installed package name may be the same.
+
+Single-app providers may share a scheduled runner in small Stable or Beta batches. Only providers with a missing or outdated APK are selected, and their build files remain isolated. Manual choices still build just the selected provider and channel.
+
+The scheduled workflow also checks each enabled Beta APK filename. If any variant is missing or older than the selected patch release, the corresponding Beta workflow runs again. Providers that are disabled or use unsupported legacy patch formats are not automatically enabled.
+
 And then go to Readme click download your patched apps!
 
 ---
@@ -33,10 +47,31 @@ And then go to Readme click download your patched apps!
 
 You should open the folder `Revanced-And-Revanced-Extended-Non-Root/src/patches/`. It contains a lot of folders that are named after the apps you’re patching. Each folder has two files: exclude-patches and include-patches. Edit these files with the patches you like, putting one patch per line, following the patches list here:
 
+* For AliExpress and Network Analyzer using hxreborn: https://github.com/hxreborn/morphe-patches
 * For Revanced: https://github.com/revanced/revanced-patches
 * For Revanced Extended: https://github.com/inotia00/revanced-patches/tree/revanced-extended
 * For Revanced Extended forked by lavinhoque33: https://github.com/lavinhoque33/revanced-patches
 * For Revanced Extended Android 6 & 7: https://github.com/kitadai31/revanced-patches-android6-7/tree/revanced-extended
+
+For AliExpress, use [aliexpress-hxreborn](../src/patches/aliexpress-hxreborn).
+
+For Truecaller, Shazam and FX File Explorer using Heval Morphe Patches, use [truecaller-heval99](../src/patches/truecaller-heval99). See the [patch list](https://github.com/heval99/Heval-Morphe-Patches#-patches-list) for available patches.
+
+For WhatsApp, use [whatsapp-mightymich](../src/patches/whatsapp-mightymich). The default patch selection is provided by [MightyMich](https://github.com/mich111discord/MightyMichs-Patches).
+
+For TickTick, use [ticktick-badfella](../src/patches/ticktick-badfella). See [patches](https://github.com/XBadFellaX/BadFella-Patches) for available patches.
+
+For Adobe Acrobat, use [adobe-acrobat-rushiranpise](../src/patches/adobe-acrobat-rushiranpise). See [patches](https://github.com/rushiranpise/morphe-patches) for available patches.
+
+For Network Analyzer, use [network-analyzer-hxreborn](../src/patches/network-analyzer-hxreborn). See [patches](https://github.com/hxreborn/morphe-patches) for available patches.
+
+For Shazam, use [shazam-heval99](../src/patches/shazam-heval99). See [patches](https://github.com/heval99/Heval-Morphe-Patches) for available patches.
+
+For FX File Explorer, use [fx-file-explorer-heval99](../src/patches/fx-file-explorer-heval99). See [patches](https://github.com/heval99/Heval-Morphe-Patches) for available patches.
+
+For Flightradar24, use [flightradar24-jagjordi](../src/patches/flightradar24-jagjordi). See [patches](https://github.com/jagjordi/morphe-patches) for available patches. The universal `Bypass private DNS` patch is excluded by default.
+
+For Smart Life, use [smart-life-amfakh](../src/patches/smart-life-amfakh). See [patches](https://github.com/amfakh/fakh-patches) for available patches.
 
 For lavinhoque33 builds, use [youtube-lavinhoque33](../src/patches/youtube-lavinhoque33) and [youtube-music-lavinhoque33](../src/patches/youtube-music-lavinhoque33). Keep `GmsCore support` enabled for non-root installations.
 
@@ -45,6 +80,20 @@ For lavinhoque33 builds, use [youtube-lavinhoque33](../src/patches/youtube-lavin
 ### Q: I want to use a custom file options.json. How can I do it?
 
 You should open the folder [Revanced-And-Revanced-Extended-Non-Root/src/options/](../src/options). It contains files revanced-extended.json, anddea.json... edit those file the same as you would options.json
+
+For AliExpress and Network Analyzer, use [hxreborn.json](../src/options/hxreborn.json).
+
+For Truecaller, Shazam and FX File Explorer using Heval Morphe Patches, use [heval99.json](../src/options/heval99.json).
+
+For WhatsApp, use [mightymich.json](../src/options/mightymich.json).
+
+For TickTick, use [badfella.json](../src/options/badfella.json).
+
+For Adobe Acrobat, use [rushiranpise.json](../src/options/rushiranpise.json).
+
+For Flightradar24, use [jagjordi.json](../src/options/jagjordi.json).
+
+For Smart Life, use [amfakh.json](../src/options/amfakh.json).
 
 For lavinhoque33 builds, use [lavinhoque33.json](../src/options/lavinhoque33.json).
 
@@ -61,6 +110,20 @@ Example Youtube apps include patches:
 ### Q: I am facing errors using your apps, what do I do?
 
 I’m so sorry about this, but my repository only patches apps from “scripts” by other devs. I can’t fix errors when apps face errors, so if you get errors, please make an issue in [Revanced](https://github.com/revanced/revanced-patches), [Revanced Extended](https://github.com/inotia00/revanced-patches/tree/revanced-extended) or [Revanced Extended Android 6 & 7](https://github.com/kitadai31/revanced-patches-android6-7/tree/revanced-extended) repositories.
+
+For issues with hxreborn patches, use the [hxreborn patch issue tracker](https://github.com/hxreborn/morphe-patches/issues).
+
+For issues with Heval Morphe Patches, use the [heval99 patch issue tracker](https://github.com/heval99/Heval-Morphe-Patches/issues).
+
+For issues with MightyMich patches, use the [MightyMich patch issue tracker](https://github.com/mich111discord/MightyMichs-Patches/issues).
+
+For issues with badfella patches, use the [patch issue tracker](https://github.com/XBadFellaX/BadFella-Patches/issues).
+
+For issues with rushiranpise patches, use the [patch issue tracker](https://github.com/rushiranpise/morphe-patches/issues).
+
+For issues with jagjordi patches, use the [patch issue tracker](https://github.com/jagjordi/morphe-patches/issues).
+
+For issues with amfakh patches, use the [patch issue tracker](https://github.com/amfakh/fakh-patches/issues).
 
 For issues with lavinhoque33 patches, use the [lavinhoque33 patch issue tracker](https://github.com/lavinhoque33/revanced-patches/issues).
 

@@ -4,8 +4,8 @@ source src/build/utils.sh
 # Download requirements
 
 anddea_dl(){
-	dl_gh "revanced-patches" "anddea" "prerelease"
-	dl_gh "morphe-desktop" "MorpheApp" "latest"
+	PATCH_CHANNEL=beta dl_patch_release "anddea/revanced-patches"
+	dl_gh "reseam" "Reseam" "latest"
 }
 
 1() {
@@ -16,6 +16,7 @@ anddea_dl(){
 	patch "youtube-beta" "anddea"
 	# Remove unused architectures
 	for i in {0..3}; do
+		get_patches_key "youtube-rve-anddea"
 		split_arch "youtube-beta" "anddea"
 	done
 }
