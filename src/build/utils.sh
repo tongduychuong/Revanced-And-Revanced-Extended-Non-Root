@@ -320,7 +320,7 @@ list_versions_morphe() {
 	  /^Index:/ { if (printing) exit; found = 0 }
 	  /Package name: / { if (printing && $3 != pkg) exit; if ($3 == pkg) found = 1 }
 	  /Compatible versions:/ { if (found) printing = 1; next }
-	  printing && $1 ~ /^[0-9]+\./ { print $1 }
+	  printing && $1 ~ /^[0-9]+\./ { sub(/:$/, "", $1); print $1 }
 	' <<< "$patch_list"
 }
 
@@ -461,11 +461,79 @@ _is_archive() {
 	[[ "$magic" == "504b0304" || "$magic" == "504b0506" ]]
 }
 
+# Verify the actual stock APK, not just the version in the download URL.
+verify_stock_apk() {
+	local apk=$1 pkg_name=$2 selected_version=$3
+	shift 3
+	local aapt badging arch
+	[[ -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME/build-tools" ]] || return 1
+	aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)
+	[[ -x "$aapt" && -s "$apk" ]] || return 1
+	badging=$("$aapt" dump badging "$apk") || return 1
+	grep '^package:' <<< "$badging" | grep -Fq "package: name='$pkg_name' " || return 1
+	grep '^package:' <<< "$badging" | grep -Fq " versionName='$selected_version'" || return 1
+	for arch in "$@"; do
+		[[ -z "$arch" ]] || { grep '^native-code:' <<< "$badging" | grep -Fq "'$arch'" || return 1; }
+	done
+	green_log "[+] Verified $pkg_name $selected_version $*"
+}
+
+# Optional seventh argument: apkmirror (default), apkpure or apkpure-first.
+# APKPure modes verify a standalone APK against the selected version and architecture.
 get_apk() {
 	local pkg_name=$1 apk_name=$2
 	local pkg_type=${3:-apk} arch=${4:-} dpi=${5:-} minver=${6:-}
-	local allow_near_version=${near_version:-0}
+	local source_mode=${7:-apkmirror} allow_near_version=${near_version:-0}
 	unset near_version
+
+	detect_version "$pkg_name"
+	version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
+	unset prefer_version
+	export version
+
+	# Preserve the normal APKMirror selection and extraction behavior.
+	if [[ "$source_mode" == "apkmirror" ]]; then
+		_get_apkmirror "$pkg_name" "$apk_name" "$pkg_type" "$arch" "$dpi" "$minver" "$allow_near_version"
+		return $?
+	fi
+
+	local sources=(apkpure)
+	case "$source_mode" in
+		apkpure) ;;
+		apkpure-first) sources+=(apkmirror) ;;
+		*) red_log "[-] Unknown APK source mode: $source_mode"; return 1 ;;
+	esac
+	# APKPure does not offer the APKMirror DPI/minimum Android filters.
+	if [[ -z "$version" || -n "$dpi" || -n "$minver" || "$pkg_type" == "bundle_extract" ]]; then
+		red_log "[-] APKPure source mode requires a version and a standalone output without DPI/minimum Android filters"
+		return 1
+	fi
+
+	local source apk="./download/$apk_name.apk" selected_version="$version"
+
+	for source in "${sources[@]}"; do
+		rm -f "$apk" || return 1
+		if [[ "$source" == "apkpure" ]]; then
+			get_apkpure "$pkg_name" "$apk_name" "$pkg_type" "$selected_version" || continue
+		else
+			yellow_log "[!] APKPure failed, trying APKMirror for the same version"
+			_get_apkmirror "$pkg_name" "$apk_name" "$pkg_type" "$arch" "$dpi" "$minver" 0 || continue
+		fi
+
+		# Verify the merged/downloaded APK against the same selected version and architecture.
+		if verify_stock_apk "$apk" "$pkg_name" "$selected_version" "$arch"; then
+			return 0
+		fi
+		red_log "[-] Expected $pkg_name version $selected_version ${arch:-} in $apk_name.apk from $source"
+	done
+	rm -f "$apk"
+	return 1
+}
+
+_get_apkmirror() {
+	local pkg_name=$1 apk_name=$2
+	local pkg_type=${3:-apk} arch=${4:-} dpi=${5:-} minver=${6:-}
+	local allow_near_version=${7:-0}
 	local base_url="https://www.apkmirror.com"
 	local html=""
 
@@ -488,11 +556,6 @@ get_apk() {
 	else
 		base_apk="$apk_name.apk"
 	fi
-
-	detect_version "$pkg_name"
-	version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
-	unset prefer_version
-	export version
 
 	green_log "[+] Detected version: ${version:-latest} [$pkg_name]"
 	green_log "[+] Downloading $apk_name (type=$pkg_type arch=${arch:-any} dpi=$dpi)"
@@ -558,7 +621,8 @@ get_apk() {
 		for page_num in $(seq 1 10); do
 			local page_url="$list_url"
 			if [[ $page_num -gt 1 ]]; then
-				page_url="${list_url%%\?*}/page/$page_num/?${list_url#*\?}"
+				local list_path="${list_url%%\?*}"
+				page_url="${list_path%/}/page/$page_num/?${list_url#*\?}"
 			fi
 			_cf_get "$page_url" || return 1
 			if [[ -n "$target_ver_dot" ]]; then
@@ -749,6 +813,7 @@ get_apk() {
 	fi
 }
 
+# The optional fourth argument is the version already selected by get_apk.
 get_apkpure() {
 	local pkg_name=$1 apk_name=$2 pkg_type=${3:-apk}
 	local html=""
@@ -762,9 +827,13 @@ get_apkpure() {
 		return 1
 	fi
 
-	detect_version "$pkg_name"
-	version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
-	unset prefer_version
+	if [[ $# -ge 4 ]]; then
+		version=$4
+	else
+		detect_version "$pkg_name"
+		version=$(printf '%s\n' "$version" "$prefer_version" | sort -V | tail -n1)
+		unset prefer_version
+	fi
 	export version
 
 	if [[ "$pkg_type" == "bundle" ]] || [[ "$pkg_type" == "bundle_extract" ]]; then
@@ -1228,17 +1297,6 @@ patch() {
 
 patch_multi() {
 	patch_with_mode "$1" "$2" multi
-}
-
-# Standard APKMirror build: selection key, options key, package, APK name,
-# followed by the optional type, architecture, DPI and minimum Android version.
-# Custom version selection, split extraction and alternative sources stay explicit.
-patch_app() {
-	local selection=$1 options=$2 package=$3 app=$4
-	shift 4
-	get_patches_key "$selection"
-	get_apk "$package" "$app" "$@" || exit 1
-	patch "$app" "$options"
 }
 
 lspatch() {
